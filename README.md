@@ -3,7 +3,7 @@
 Linux Magziro is an Arch Linux-based desktop distribution built around Hyprland
 and Noctalia Shell. This repository contains the Archiso profile, desktop
 configuration, package lists, installer, and supporting tools used to build the
-bootable ISO.
+bootable ISO we use assembler, C++, C, Rust,Python,CSS,BASH.
 
 ## Features
 
