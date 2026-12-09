@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Start the Magziro Hyprland session from greetd and retain its errors.
+set -u
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}"
+mkdir -p "$state_dir"
+log="$state_dir/magziro-session.log"
+exec >>"$log" 2>&1
+printf '\n=== Magziro session started: %s ===\n' "$(date --iso-8601=seconds)" >>"$log"
+
+# greetd does not guarantee these optional XDG variables are set.
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+# Migrate saved monitor and variable overrides from the former shell path
+# without overwriting existing Hyprland user files.
+legacy_config="$XDG_CONFIG_HOME/caelestia"
+mkdir -p "$XDG_CONFIG_HOME/hypr"
+for name in hypr-user.lua hypr-vars.lua; do
+    if [[ -f "$legacy_config/$name" && ! -e "$XDG_CONFIG_HOME/hypr/$name" ]]; then
+        cp -n "$legacy_config/$name" "$XDG_CONFIG_HOME/hypr/$name"
+    fi
+done
+legacy_display_marker="$legacy_config/.magziro-default-display-applied"
+if [[ -e "$legacy_display_marker" && ! -e "$XDG_CONFIG_HOME/hypr/.magziro-default-display-applied" ]]; then
+    cp -n "$legacy_display_marker" "$XDG_CONFIG_HOME/hypr/.magziro-default-display-applied"
+fi
+
+# Seed the Magziro Hyprland, Noctalia, and user-toggle defaults once.
+desktop_seed="$XDG_CONFIG_HOME/hypr/.magziro-desktop-seeded"
+desktop_skel=""
+for candidate in /etc/skel/.config /usr/share/magziro/configs/skel/.config; do
+    if [[ -f "$candidate/hypr/hyprland.lua" ]]; then
+        desktop_skel="$candidate"
+        break
+    fi
+done
+legacy_seed="$XDG_CONFIG_HOME/hypr/.magziro-caelestia-seeded"
+if [[ -e "$legacy_seed" && ! -e "$desktop_seed" && -n "$desktop_skel" ]]; then
+    for relative_path in \
+        hyprland.lua \
+        hyprland/env.lua \
+        hyprland/execs.lua \
+        hyprland/keybinds.lua \
+        hyprland/rules.lua \
+        utils/functions.lua \
+        variables.lua; do
+        current="$XDG_CONFIG_HOME/hypr/$relative_path"
+        replacement="$desktop_skel/hypr/$relative_path"
+        [[ -f "$current" && -f "$replacement" ]] || continue
+        backup="$current.magziro-caelestia-backup"
+        [[ -e "$backup" ]] || cp -a "$current" "$backup"
+        cp -f "$replacement" "$current"
+    done
+    rm -f "$legacy_seed"
+fi
+if [[ ! -e "$desktop_seed" && -n "$desktop_skel" ]]; then
+    cp -an "$desktop_skel/hypr/." "$XDG_CONFIG_HOME/hypr/"
+    for config_dir in magziro noctalia; do
+        if [[ -d "$desktop_skel/$config_dir" ]]; then
+            mkdir -p "$XDG_CONFIG_HOME/$config_dir"
+            cp -an "$desktop_skel/$config_dir/." "$XDG_CONFIG_HOME/$config_dir/"
+        fi
+    done
+    touch "$desktop_seed"
+fi
+
+# The Magziro Hyprland Lua config is the desktop session.
+config="$XDG_CONFIG_HOME/hypr/hyprland.lua"
+if [[ ! -f "$config" ]]; then
+    printf 'Hyprland config is missing: %s\n' "$config"
+    exit 1
+fi
+export HYPRLAND_CONFIG="$config"
+
+# Remove the stale generated alternate-session config from older builds.
+rm -f "$XDG_CACHE_HOME/magziro-safe-session.lua"
+
+# Не наследуем сокет чужого/завершившегося Wayland-сеанса и подпись старого
+# экземпляра: с ними клиенты и служебные окна Hyprland подключаются не туда.
+unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY HYPRLAND_INSTANCE_SIGNATURE
+export XCURSOR_THEME=Bibata-Modern-Ice
+export XCURSOR_SIZE=24
+printf 'Starting Magziro Hyprland session: %s\n' "$config" >>"$log"
+
+started_at=$(date +%s)
+if command -v start-hyprland >/dev/null 2>&1; then
+    dbus-run-session -- start-hyprland -- -c "$config"
+else
+    dbus-run-session -- Hyprland -c "$config"
+fi
+session_status=$?
+elapsed=$(( $(date +%s) - started_at ))
+printf 'Magziro session exited: status=%s elapsed=%ss config=%s\n' \
+    "$session_status" "$elapsed" "$config" >>"$log"
+exit "$session_status"

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=LibreOffice Calc
+Comment=Create and edit spreadsheets
+Exec=libreoffice --calc %U
+Icon=libreoffice-calc
+Terminal=false
+Categories=Office;Spreadsheet;
+MimeType=application/vnd.oasis.opendocument.spreadsheet;application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Magziro Backup
+Comment=Save and restore Noctalia settings, configs, browser data and files
+Exec=magziro-customer --page backup
+Icon=drive-harddisk
+Categories=System;Utility;
+Terminal=false

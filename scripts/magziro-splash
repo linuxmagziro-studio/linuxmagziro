@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Чёрный экран -> ASCII-логотип -> пункт "Install" -> короткая анимация загрузки.
+# Возвращает 0, если пользователь выбрал Install (Enter), 1 при выходе (q).
+LOGO=/usr/share/magziro/branding/logo.txt
+
+tput civis 2>/dev/null
+trap 'tput cnorm 2>/dev/null; printf "\e[0m"' EXIT
+
+printf '\e[0m\e[40m\e[2J\e[H'          # полностью чёрный экран
+sleep 0.4
+
+rows=$(tput lines 2>/dev/null || echo 24)
+cols=$(tput cols 2>/dev/null || echo 80)
+logo_w=$(awk '{ if (length($0) > m) m = length($0) } END { print m }' "$LOGO")
+logo_h=$(wc -l < "$LOGO")
+top=$(( (rows - logo_h - 6) / 2 )); (( top < 1 )) && top=1
+left=$(( (cols - logo_w) / 2 )); (( left < 0 )) && left=0
+
+printf '\e[%d;1H' "$top"
+while IFS= read -r line; do
+    printf '%*s\e[97m%s\e[0m\n' "$left" '' "$line"
+    sleep 0.06
+done < "$LOGO"
+
+label="> Install <"
+lx=$(( (cols - ${#label}) / 2 ))
+printf '\e[%d;%dH\e[1;97m%s\e[0m' $((top + logo_h + 3)) "$lx" "$label"
+printf '\e[%d;%dH\e[90m(Enter)\e[0m' $((top + logo_h + 5)) $(( (cols - 7) / 2 ))
+
+while true; do
+    IFS= read -rsn1 key
+    case "$key" in
+        "") break ;;
+        q|Q) exit 1 ;;
+    esac
+done
+
+# Анимация загрузки
+printf '\e[2J\e[H'
+bar_w=32
+by=$(( rows / 2 ))
+bx=$(( (cols - bar_w - 2) / 2 )); (( bx < 1 )) && bx=1
+for ((i = 0; i <= bar_w; i++)); do
+    printf '\e[%d;%dH\e[97m[' "$by" "$bx"
+    printf '%*s' "$i" '' | tr ' ' '#'
+    printf '%*s]\e[0m' $((bar_w - i)) ''
+    sleep 0.04
+done
+sleep 0.3
+exit 0

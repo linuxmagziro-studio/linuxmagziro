@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Magziro Store
+Comment=Search and install apps from Arch repositories and AUR
+Exec=magziro-customer --page store
+Icon=system-software-install
+Categories=System;PackageManager;
+Terminal=false

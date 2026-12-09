@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Temporarily use the performance power profile for one game, then restore it.
+set -u
+if (($# == 0)); then
+    echo "Использование: game-performance <команда> [аргументы…]" >&2
+    exit 2
+fi
+
+previous=""
+changed=0
+if command -v powerprofilesctl >/dev/null 2>&1; then
+    previous="$(powerprofilesctl get 2>/dev/null || true)"
+    if [[ -n "$previous" ]] && powerprofilesctl set performance >/dev/null 2>&1; then
+        changed=1
+    fi
+fi
+
+restore_profile() {
+    if ((changed)) && [[ -n "$previous" ]]; then
+        powerprofilesctl set "$previous" >/dev/null 2>&1 || true
+    fi
+}
+trap restore_profile EXIT
+
+if command -v gamemoderun >/dev/null 2>&1; then
+    gamemoderun "$@"
+else
+    "$@"
+fi

@@ -1,0 +1,60 @@
+window,
+.background {
+    background-color: transparent;
+}
+
+frame {
+    border: 1px solid rgba(242, 231, 255, 0.16);
+    border-radius: 20px;
+    background-color: rgba(12, 10, 18, 0.86);
+    box-shadow: 0 18px 56px rgba(0, 0, 0, 0.48);
+    padding: 14px;
+}
+
+label {
+    color: #f5f0fb;
+}
+
+entry,
+combobox button {
+    color: #fffaff;
+    background-color: rgba(16, 13, 23, 0.92);
+    border: 1px solid rgba(230, 215, 255, 0.18);
+    border-radius: 12px;
+    min-height: 38px;
+    padding: 5px 12px;
+}
+
+entry:focus,
+combobox button:focus {
+    border-color: #c4a2ff;
+    box-shadow: 0 0 0 2px rgba(164, 112, 255, 0.22);
+}
+
+button {
+    color: #f8f3ff;
+    background-color: rgba(38, 30, 49, 0.94);
+    border: 1px solid rgba(230, 215, 255, 0.14);
+    border-radius: 12px;
+    min-height: 38px;
+    padding: 5px 16px;
+}
+
+button:hover {
+    background-color: rgba(81, 57, 111, 0.96);
+}
+
+button.suggested-action {
+    color: white;
+    background-color: #8253c7;
+    border-color: rgba(224, 205, 255, 0.28);
+}
+
+button.suggested-action:hover {
+    background-color: #9a6ce0;
+}
+
+button.destructive-action {
+    color: #f8f3ff;
+    background-color: rgba(48, 37, 60, 0.94);
+}

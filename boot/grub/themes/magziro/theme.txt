@@ -1,0 +1,43 @@
+# Тема GRUB Linux Magziro: чёрный фон, белый минималистичный текст
+desktop-color: "#000000"
+title-text: ""
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ label {
+    left = 50%-200
+    top = 12%
+    width = 400
+    align = "center"
+    color = "#ffffff"
+    text = "L I N U X   M A G Z I R O"
+}
+
++ boot_menu {
+    left = 50%-200
+    top = 30%
+    width = 400
+    height = 40%
+    item_color = "#9a9a9a"
+    selected_item_color = "#ffffff"
+    item_height = 36
+    item_padding = 8
+    item_spacing = 6
+    scrollbar = false
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 50%-200
+    top = 82%
+    width = 400
+    height = 4
+    show_text = false
+    bg_color = "#1a1a1a"
+    fg_color = "#ffffff"
+    border_color = "#000000"
+}

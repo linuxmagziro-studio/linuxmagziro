@@ -1,0 +1,11 @@
+[Unit]
+Description=Linux Magziro performance profile
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/magziro-optimize apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

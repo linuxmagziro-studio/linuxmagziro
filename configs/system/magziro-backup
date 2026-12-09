@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Linux Magziro — резервные копии данных пользователя.
+# Что можно сохранить: настройки Noctalia, конфиги, cookies/веб-данные, файлы, приложения, весь /home.
+# Использование:
+#   magziro-backup create --theme --configs --browser --files --apps
+#   magziro-backup create --all
+#   magziro-backup restore-apps
+#   magziro-backup restore /path/to/file.tar.zst
+#   magziro-backup list /path/to/file.tar.zst
+#   magziro-backup open
+set -uo pipefail
+
+BACKUP_ROOT="${MAGZIRO_BACKUP_DIR:-$HOME/MagziroBackups}"
+stamp() { date +%Y%m%d-%H%M%S; }
+die() { printf 'Ошибка: %s\n' "$*" >&2; exit 1; }
+
+common_excludes=(
+    --exclude=MagziroBackups
+    --exclude=.cache
+    --exclude='.local/share/Trash'
+    --exclude='.local/share/Steam/steamapps'
+    --exclude=node_modules
+    --exclude=.git
+)
+
+create() {
+    local theme=0 configs=0 browser=0 files=0 apps=0 all=0
+    while (($#)); do
+        case "$1" in
+            --theme) theme=1 ;;
+            --configs) configs=1 ;;
+            --browser) browser=1 ;;
+            --files) files=1 ;;
+            --apps) apps=1 ;;
+            --all) all=1 ;;
+            *) die "неизвестный параметр: $1" ;;
+        esac
+        shift
+    done
+    (( theme + configs + browser + files + apps + all )) || die "нечего сохранять (укажите --theme/--configs/--browser/--files/--apps/--all)"
+
+    mkdir -p "$BACKUP_ROOT"
+    local out="$BACKUP_ROOT/magziro-backup-$(stamp).tar.zst"
+    local -a paths=() extra=()
+    local app_manifest=.local/share/magziro/installed-packages.txt
+
+    if (( apps || all )); then
+        mkdir -p "$HOME/.local/share/magziro"
+        local manifest_tmp="$HOME/.local/share/magziro/.installed-packages-$$"
+        pacman -Qqe | sort -u > "$manifest_tmp" || die "не удалось сохранить список приложений"
+        mv -f "$manifest_tmp" "$HOME/$app_manifest"
+        apps=1
+    fi
+
+    if (( all )); then
+        paths=(.)
+        extra+=(--exclude='.local/share/Steam' --exclude='*/cache2/*' --exclude='*/Cache/*' --exclude='*/Code Cache/*')
+    else
+        # The generic config backup already includes Noctalia, so add its
+        # dedicated config directory only when --configs was not selected.
+        if (( theme && !configs )); then
+            [ -d "$HOME/.config/noctalia" ] && paths+=(.config/noctalia)
+        fi
+        if (( configs )); then
+            paths+=(.config)
+            extra+=(
+                --exclude=.config/chromium
+                --exclude=.config/google-chrome
+                --exclude=.config/BraveSoftware
+                --exclude=.config/vivaldi
+                --exclude=.config/opera
+                --exclude=.config/Code
+                --exclude=.config/Code\ -\ OSS
+                --exclude=.config/Electron
+            )
+        fi
+        if (( browser )); then
+            for d in .mozilla .config/chromium .config/google-chrome .config/BraveSoftware \
+                     .config/vivaldi .config/opera .config/microsoft-edge; do
+                [ -d "$HOME/$d" ] && paths+=("$d")
+            done
+            extra+=(
+                --exclude='*/Cache/*' --exclude='*/cache2/*' --exclude='*/Code Cache/*'
+                --exclude='*/GPUCache/*' --exclude='*/ShaderCache/*' --exclude='*/Service Worker/CacheStorage/*'
+                --exclude='*/storage/default/*/cache/*'
+            )
+        fi
+        if (( files )); then
+            for d in Documents Pictures Downloads Music Videos Desktop; do
+                [ -d "$HOME/$d" ] && paths+=("$d")
+            done
+        fi
+        (( apps )) && paths+=("$app_manifest")
+    fi
+    [ ${#paths[@]} -gt 0 ] || die "выбранные каталоги не найдены"
+
+    printf 'Создаю архив: %s\n' "$out"
+    tar --zstd -cpf "$out" "${common_excludes[@]}" "${extra[@]}" -C "$HOME" "${paths[@]}" \
+        || die "не удалось создать архив"
+    printf 'Готово. Размер: %s\nBACKUP=%s\n' "$(du -h "$out" | cut -f1)" "$out"
+}
+
+restore_apps() {
+    local file="${1:-$HOME/.local/share/magziro/installed-packages.txt}"
+    [ -r "$file" ] || die "список приложений не найден: $file"
+    local helper
+    helper="$(command -v paru || command -v yay || true)"
+    [ -n "$helper" ] || die "установите paru или yay, чтобы восстановить приложения из Arch/AUR"
+    local -a pkgs=()
+    while IFS= read -r pkg; do
+        [[ -z "$pkg" || "$pkg" == \#* ]] && continue
+        [[ "$pkg" =~ ^[[:alnum:]@._+-]+$ ]] || die "недопустимое имя пакета в списке: $pkg"
+        pkgs+=("$pkg")
+    done < "$file"
+    [ ${#pkgs[@]} -gt 0 ] || die "список приложений пуст"
+    printf 'Будут установлены %s явных пакетов из Arch и AUR.\n' "${#pkgs[@]}"
+    "$helper" -S --needed "${pkgs[@]}"
+}
+
+restore() {
+    local file="${1:-}"
+    [ -n "$file" ] || die "укажите файл архива"
+    [ -r "$file" ] || die "файл не найден: $file"
+    printf 'Восстанавливаю %s в %s\n' "$file" "$HOME"
+    tar --zstd -xpf "$file" -C "$HOME" || die "не удалось восстановить архив"
+    printf 'Готово. Перезайдите в систему, чтобы применить все настройки.\n'
+}
+
+case "${1:-}" in
+    create) shift; create "$@" ;;
+    restore-apps) shift; restore_apps "$@" ;;
+    restore) shift; restore "$@" ;;
+    list)
+        file="${2:-}"; [ -r "$file" ] || die "укажите файл архива"
+        tar --zstd -tf "$file" | head -n 200 ;;
+    open)
+        mkdir -p "$BACKUP_ROOT"
+        xdg-open "$BACKUP_ROOT" >/dev/null 2>&1 || printf '%s\n' "$BACKUP_ROOT" ;;
+    *)
+        cat <<'USAGE'
+Использование:
+  magziro-backup create --theme --configs --browser --files --apps
+  magziro-backup create --all
+  magziro-backup restore-apps [PACKAGE_LIST]
+  magziro-backup restore FILE
+  magziro-backup list FILE
+  magziro-backup open
+USAGE
+        exit 2 ;;
+esac

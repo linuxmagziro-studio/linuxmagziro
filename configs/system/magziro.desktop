@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Magziro Settings
+Comment=Display, audio, gaming, applications and system settings
+Exec=magziro-customer
+Icon=magziro
+Categories=Settings;System;
+Terminal=false

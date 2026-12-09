@@ -1,0 +1,13 @@
+[Unit]
+Description=Linux Magziro optional first-boot applications
+After=greetd.service network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/magziro/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/magziro-firstboot-apps
+TimeoutStartSec=3600
+
+[Install]
+WantedBy=graphical.target

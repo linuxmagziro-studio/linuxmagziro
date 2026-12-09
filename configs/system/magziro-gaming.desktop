@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Magziro Gaming
+Comment=Wine, Proton tools, btop and performance profiles
+Exec=magziro-customer --page gaming
+Icon=applications-games
+Categories=Game;Settings;
+Terminal=false

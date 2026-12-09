@@ -1,0 +1,26 @@
+skip_selection = false
+
+[background]
+path = "/usr/share/magziro/branding/wallpaper.png"
+fit = "Cover"
+
+[GTK]
+application_prefer_dark_theme = true
+cursor_theme_name = "Bibata-Modern-Ice"
+cursor_blink = true
+font_name = "Noto Sans 14"
+icon_theme_name = "Papirus-Dark"
+theme_name = "Adwaita"
+
+[commands]
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
+
+[appearance]
+greeting_msg = "Welcome to Linux Magziro"
+
+[widget.clock]
+format = "%A, %e %B %Y%n%H:%M"
+resolution = "1s"
+valign = "top"
+halign = "center"

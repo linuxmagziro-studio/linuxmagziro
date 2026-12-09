@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenCode Assistant
+Comment=Open source coding agent
+Exec=kitty -e opencode
+Icon=magziro-opencode
+Categories=Development;
+Terminal=false

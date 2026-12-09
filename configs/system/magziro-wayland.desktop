@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Linux Magziro
+Comment=Start the Linux Magziro Noctalia desktop
+Exec=/usr/local/bin/magziro-session
+Type=Application
+Icon=magziro
+DesktopNames=Hyprland

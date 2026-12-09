@@ -1,0 +1,4 @@
+# Only packages not shipped in the official repositories
+paru-bin
+hermes-agent-bin
+protonup-qt

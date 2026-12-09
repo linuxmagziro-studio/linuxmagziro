@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Linux Magziro — переключение профилей производительности.
+# Использование:
+#   magziro-optimize gaming|work|balanced|powersave   (запускать через sudo/pkexec)
+#   magziro-optimize apply                       (применить сохранённый профиль, служба)
+#   magziro-optimize status
+set -uo pipefail
+
+CONF=/etc/magziro/optimize.conf
+SYSCTL=/etc/sysctl.d/99-magziro-profile.conf
+
+info() { printf '[magziro] %s\n' "$*"; }
+notify() {
+    command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && \
+        notify-send "Linux Magziro" "$*" >/dev/null 2>&1 || true
+}
+
+save_profile() {
+    local p="$1"
+    install -d -m 755 /etc/magziro
+    printf 'PROFILE=%s\n' "$p" > "$CONF"
+    chmod 644 "$CONF"
+}
+
+read_profile() {
+    local p=balanced
+    if [ -r "$CONF" ]; then
+        p="$(sed -n 's/^PROFILE=//p' "$CONF" | head -n1)"
+    fi
+    case "$p" in gaming|work|balanced|powersave) printf '%s\n' "$p" ;; *) printf 'balanced\n' ;; esac
+}
+
+set_governor() {
+    local gov="$1" f
+    for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+        [ -w "$f" ] && printf '%s\n' "$gov" > "$f" 2>/dev/null || true
+    done
+    for f in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+        [ -w "$f" ] || continue
+        case "$gov" in
+            performance) printf 'performance\n' > "$f" 2>/dev/null || true ;;
+            powersave)   printf 'power\n' > "$f" 2>/dev/null || true ;;
+            *)           printf 'balance_performance\n' > "$f" 2>/dev/null || true ;;
+        esac
+    done
+}
+
+apply_profile() {
+    local p="$1" governor="" pp="" swappiness="" writeback=""
+    case "$p" in
+        gaming)
+            governor=performance; pp=performance; swappiness=8
+            writeback=$'vm.dirty_ratio = 10\nvm.dirty_background_ratio = 5' ;;
+        work)
+            governor=performance; pp=performance; swappiness=5
+            writeback=$'vm.dirty_ratio = 15\nvm.dirty_background_ratio = 5' ;;
+        balanced)
+            governor=schedutil; pp=balanced; swappiness=10
+            writeback=$'vm.dirty_ratio = 15\nvm.dirty_background_ratio = 5' ;;
+        powersave)
+            governor=powersave; pp=power-saver; swappiness=30
+            writeback=$'vm.dirty_ratio = 20\nvm.dirty_background_ratio = 10' ;;
+        *) info "неизвестный профиль: $p"; return 2 ;;
+    esac
+
+    install -d -m 755 /etc/sysctl.d
+    {
+        printf '# Создано magziro-optimize: профиль %s\n' "$p"
+        printf 'vm.swappiness = %s\n' "$swappiness"
+        printf '%s\n' "$writeback"
+        printf 'vm.vfs_cache_pressure = 50\nkernel.nmi_watchdog = 0\n'
+    } > "$SYSCTL"
+    sysctl -q -p "$SYSCTL" 2>/dev/null || true
+
+    [ -d /sys/devices/system/cpu/cpu0/cpufreq ] && set_governor "$governor"
+
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        timeout 5s powerprofilesctl set "$pp" >/dev/null 2>&1 || true
+    fi
+
+    # zram-generator создаёт zram0 при загрузке; пробуем поднять сразу.
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl start --no-block systemd-zram-setup@zram0.service >/dev/null 2>&1 || true
+    systemctl enable earlyoom.service >/dev/null 2>&1 || true
+    systemctl start --no-block earlyoom.service >/dev/null 2>&1 || true
+    systemctl enable irqbalance.service >/dev/null 2>&1 || true
+    systemctl start --no-block irqbalance.service >/dev/null 2>&1 || true
+
+    info "профиль «$p» применён: governor=$governor, power=$pp, swappiness=$swappiness"
+    notify "Профиль «$p» применён"
+}
+
+case "${1:-status}" in
+    gaming|work|balanced|powersave)
+        save_profile "$1"
+        apply_profile "$1"
+        ;;
+    apply)
+        apply_profile "$(read_profile)"
+        ;;
+    status)
+        printf 'Профиль: %s\n' "$(read_profile)"
+        printf 'Governor: %s\n' "$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo '—')"
+        printf 'Zram: %s\n' "$(swapon --show=NAME,SIZE,TYPE --noheadings 2>/dev/null | tr '\n' ' ' || echo '—')"
+        command -v powerprofilesctl >/dev/null 2>&1 && printf 'Power: %s\n' "$(powerprofilesctl get 2>/dev/null || echo '—')"
+        ;;
+    *)
+        echo "Использование: magziro-optimize {gaming|work|balanced|powersave|apply|status}" >&2
+        exit 2
+        ;;
+esac

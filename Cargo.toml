@@ -1,0 +1,19 @@
+[package]
+name = "magziro-installer"
+version = "0.1.0"
+edition = "2021"
+description = "Linux Magziro TUI installer"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "magziro-installer"
+path = "src/main.rs"
+
+[dependencies]
+ratatui = "0.29"
+crossterm = "0.28"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Magziro Display
+Comment=Monitors: book/album rotation, drag layout, refresh rate and resolution
+Exec=magziro-customer --page display
+Icon=preferences-desktop-display
+Categories=Settings;HardwareSettings;
+Terminal=false

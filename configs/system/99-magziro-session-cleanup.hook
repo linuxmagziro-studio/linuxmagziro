@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/share/wayland-sessions/*.desktop
+Target = usr/share/xsessions/*.desktop
+
+[Action]
+Description = Keep the Linux Magziro desktop as the only login session
+When = PostTransaction
+Exec = /usr/local/bin/magziro-session-cleanup

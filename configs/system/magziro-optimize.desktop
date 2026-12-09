@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Magziro Optimize
+Comment=Gaming / balanced / power-saving performance profiles
+Exec=magziro-customer --page gaming
+Icon=utilities-system-monitor
+Categories=System;Settings;
+Terminal=false

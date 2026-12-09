@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Обходной путь для виртуальных GPU (VirtualBox / VMware, драйвер vmwgfx).
+# Драйвер отдаёт DMA-BUF, который Hyprland не может импортировать, из-за чего
+# GPU-клиенты падают с "invalid arguments for wl_surface#N.attach". В виртуалке
+# запускаем kitty через llvmpipe; на реальном железе ничего не меняем.
+if [ -z "${MAGZIRO_KITTY_GPU:-}" ] && grep -qs '^DRIVER=vmwgfx$' /sys/class/drm/card*/device/uevent; then
+    export LIBGL_ALWAYS_SOFTWARE=1
+fi
+exec /usr/bin/kitty "$@"

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Точка входа live-среды на tty1: заставка -> установщик.
+# Выход из установщика возвращает в root-shell для диагностики.
+setfont cyr-sun16 2>/dev/null || true
+if /usr/local/bin/magziro-splash; then
+    network_ready() {
+        ping -c1 -W3 archlinux.org >/dev/null 2>&1 || ping -c1 -W3 1.1.1.1 >/dev/null 2>&1
+    }
+
+    if ! network_ready; then
+        systemctl start NetworkManager.service >/dev/null 2>&1 || true
+        nmcli radio wifi on >/dev/null 2>&1 || true
+        nmcli device wifi rescan >/dev/null 2>&1 || true
+        printf '\nNo internet connection. You can connect to Wi-Fi before installing.\n'
+        printf 'Нет подключения к интернету. Подключитесь к Wi-Fi перед установкой.\n'
+        while ! network_ready; do
+            read -r -p 'Open Wi-Fi selection? [Y/n] / Открыть выбор Wi-Fi? [Y/n] ' answer
+            case "$answer" in
+                n|N|н|Н) break ;;
+                *) nmtui connect || true ;;
+            esac
+            network_ready && break
+            printf 'Still offline. Try Wi-Fi again or continue without internet.\n'
+        done
+    fi
+
+    /usr/local/bin/magziro-installer
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+        printf '\nУстановщик завершился с кодом %s. Лог: /var/log/magziro-installer.log\n' "$rc"
+        command -v magziro-hwprobe >/dev/null && magziro-hwprobe
+    fi
+fi
+exec /bin/zsh -l

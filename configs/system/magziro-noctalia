@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+disabled_file="${XDG_CONFIG_HOME:-$HOME/.config}/magziro/noctalia-autostart-disabled"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}"
+mkdir -p "$state_dir"
+exec >>"$state_dir/magziro-noctalia.log" 2>&1
+
+if [[ -f "$disabled_file" ]]; then
+    printf 'Noctalia autostart disabled by %s\n' "$disabled_file"
+    exit 0
+fi
+
+if [[ -d /sys/module/vmwgfx ]]; then
+    export LIBGL_ALWAYS_SOFTWARE=1
+    printf 'vmwgfx detected; using software GL for Noctalia\n'
+fi
+
+exec /usr/bin/noctalia --daemon

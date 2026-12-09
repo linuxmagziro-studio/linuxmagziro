@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Install optional AUR applications after the desktop is available.
+set -uo pipefail
+LOG=/var/log/magziro-firstboot-apps.log
+exec >>"$LOG" 2>&1
+echo "=== $(date) optional applications ==="
+
+USER_NAME="$(head -n1 /etc/magziro/user)"
+USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
+FLAG=/var/lib/magziro/firstboot-done
+[[ -n "$USER_HOME" && -d "$USER_HOME" ]] || { echo "домашний каталог $USER_NAME не найден"; exit 1; }
+
+SUDOERS=/etc/sudoers.d/99-magziro-firstboot
+echo "$USER_NAME ALL=(ALL) NOPASSWD: ALL" > "$SUDOERS"
+chmod 440 "$SUDOERS"
+trap 'rm -f "$SUDOERS"' EXIT
+
+ok=1
+aur_helper="$(command -v paru || true)"
+if [[ -z "$aur_helper" ]]; then
+    echo "paru не найден; дополнительные AUR-приложения отложены"
+    ok=0
+else
+    while read -r pkg; do
+        [[ -z "$pkg" || "$pkg" == paru-bin ]] && continue
+        pacman -Qq "$pkg" >/dev/null 2>&1 && continue
+        echo "Установка дополнительного AUR-пакета: $pkg"
+        installed=0
+        for attempt in 1 2 3; do
+            if sudo -u "$USER_NAME" env GIT_TERMINAL_PROMPT=0 \
+                "$aur_helper" -S --needed --noconfirm --skipreview "$pkg"; then
+                installed=1
+                break
+            fi
+            echo "попытка $attempt для $pkg не удалась; повтор"
+            sleep $((attempt * 10))
+        done
+        if [[ $installed -ne 1 ]]; then
+            echo "не удалось установить: $pkg"
+            ok=0
+        fi
+    done < /etc/magziro/aur.txt
+fi
+
+if [[ ! -x "$USER_HOME/.local/bin/hermes" ]]; then
+    sudo -u "$USER_NAME" env HOME="$USER_HOME" bash -lc \
+        'set -o pipefail; curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --channel stable --non-interactive --skip-browser --skip-computer-use' \
+        || { echo "не удалось установить Hermes Agent"; ok=0; }
+fi
+
+systemctl daemon-reload >/dev/null 2>&1 || true
+for svc in earlyoom.service irqbalance.service power-profiles-daemon.service magziro-optimize.service; do
+    systemctl enable "$svc" >/dev/null 2>&1 || true
+    systemctl start --no-block "$svc" >/dev/null 2>&1 || true
+done
+magziro-optimize apply >/dev/null 2>&1 || true
+
+if [[ $ok -eq 1 ]]; then
+    touch "$FLAG"
+    echo "установка дополнительных приложений завершена"
+else
+    echo "дополнительные приложения будут повторены при следующей загрузке"
+    exit 1
+fi

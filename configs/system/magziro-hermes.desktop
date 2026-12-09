@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hermes Agent
+Comment=Nous Research AI agent
+Exec=kitty -e fish -lc hermes
+Icon=utilities-terminal
+Categories=Development;Utility;
+Terminal=false

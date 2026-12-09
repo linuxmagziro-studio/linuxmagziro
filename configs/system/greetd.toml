@@ -1,0 +1,6 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "env XCURSOR_THEME=Bibata-Modern-Ice XCURSOR_SIZE=24 WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 dbus-run-session cage -s -mlast -d -- regreet"
+user = "greeter"
